@@ -1,0 +1,66 @@
+# Popp Chains Camera (simulator v2)
+
+A browser camera app with live face filters and a second-monitor output.
+It combines the camera + filter experience from
+[snapchat-clone](https://github.com/hjames82/snapchat-clone) with the face tracking from
+[jeelizFaceFilter](https://github.com/hjames82/jeelizFaceFilter), under the Popp Chains name.
+
+## What it does
+
+- **Live face filters**: None, Dog (tongue pops out when you open your mouth), Bees, Halloween
+  (spiders when you open your mouth), Deform, and Liberty (up to 4 faces).
+- **Snaps**: shutter button (or Space), optional 3/5/10 second countdown, flash and shutter sound.
+  Snaps show in a tray; open one to download, share, show it on the output monitor, or delete it.
+- **Monitor output**: **Open output** opens a second window that plays the filtered feed full screen,
+  meant for a TV, projector or second monitor. It mirrors the countdown and shows each new snap for a
+  few seconds. In Chrome/Edge the app can place the window straight onto the other screen (it asks for
+  the "window management" permission); otherwise drag the window over. Click the button at the top
+  of the output window, or press **F**, to go full screen.
+- **Settings**: pick the camera (e.g. an external USB camera), landscape 16:9 or portrait 9:16 framing,
+  mirror on/off, fill vs. fit on the output, and whether the Popp Chains logo shows on the output.
+- Keyboard: **Space/Enter** take a snap, **← →** change filter, **Esc** closes dialogs. A presentation
+  clicker that sends arrow keys works too.
+
+## Run it
+
+Requires Node 20+.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static site in dist/
+npm run preview    # serve dist/
+```
+
+Camera access needs `https://` or `localhost`. The built `dist/` folder is a static site and can be
+hosted anywhere that serves HTTPS.
+
+Best in Chrome or Edge on a laptop/desktop with a webcam. Safari and Firefox work for the camera and
+filters; automatic placement on the second screen is Chrome/Edge only.
+
+## How it fits together
+
+```
+index.html            operator app (React + TypeScript, Vite)
+output.html           monitor output window
+public/vendor/jeeliz  Jeeliz FaceFilter runtime, helpers, THREE.js r97, neural net
+public/filters        filter runtime + one file per filter, and their 3D assets
+src/App.tsx           camera UI, snaps, settings
+src/lib/output.ts     opens/places the output window and shares the live stream
+src/output/           output window page
+```
+
+- `public/filters/runtime.js` wraps the Jeeliz API (`PoppFilters.start/stop`) so filters can be
+  switched on one canvas. Each filter registers with `PoppFilters.register(name, { label, create })`.
+  To add a filter, drop a new file in `public/filters/`, add its assets under
+  `public/filters/assets/<name>/`, and add a `<script>` tag for it in `index.html`.
+- The output window gets the filtered canvas as a live video stream (`canvas.captureStream()`),
+  pulled from the operator window, so there is no server and no extra latency. Countdown and snap
+  events go over a `BroadcastChannel`.
+
+## Credits and licenses
+
+- Face tracking and the filter 3D assets: [Jeeliz FaceFilter](https://github.com/jeeliz/jeelizFaceFilter),
+  Apache 2.0 (see `public/vendor/jeeliz/LICENSE`).
+- Filter code and filter icons adapted from [snapchat-clone](https://github.com/TowhidKashem/snapchat-clone)
+  by Towhid Kashem, MIT.

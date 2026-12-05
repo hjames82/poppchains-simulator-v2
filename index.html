@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0b10" />
+    <title>Popp Chains Camera</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- Face tracking runtime (Jeeliz FaceFilter) and its THREE.js r97 stack.
+         Loaded as classic scripts because the filters use these as globals. -->
+    <script src="./vendor/jeeliz/libs/three.min.js"></script>
+    <script src="./vendor/jeeliz/libs/Tween.min.js"></script>
+    <script src="./vendor/jeeliz/dist/jeelizFaceFilter.js"></script>
+    <script src="./vendor/jeeliz/helpers/JeelizThreeHelper.js"></script>
+    <script src="./vendor/jeeliz/libs/ThreeFlexMaterial.js"></script>
+    <script src="./filters/runtime.js"></script>
+    <script src="./filters/none.js"></script>
+    <script src="./filters/dog.js"></script>
+    <script src="./filters/bees.js"></script>
+    <script src="./filters/halloween.js"></script>
+    <script src="./filters/deform.js"></script>
+    <script src="./filters/liberty.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
