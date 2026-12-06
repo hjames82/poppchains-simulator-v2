@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Popp Chains</string>
+    <string name="title_activity_main">Popp Chains</string>
+    <string name="package_name">com.poppchains.camera</string>
+    <string name="custom_url_scheme">com.poppchains.camera</string>
+</resources>

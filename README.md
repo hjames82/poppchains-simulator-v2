@@ -64,3 +64,33 @@ src/output/           output window page
   Apache 2.0 (see `public/vendor/jeeliz/LICENSE`).
 - Filter code and filter icons adapted from [snapchat-clone](https://github.com/TowhidKashem/snapchat-clone)
   by Towhid Kashem, MIT.
+
+## Phone app (iPhone and Android)
+
+The same app also runs as a phone app, wrapped with [Capacitor](https://capacitorjs.com) 8.
+App name **Popp Chains**, app id `com.poppchains.camera`. It asks for the camera the first time it opens.
+Needs Node 22+.
+
+**Android** (needs the Android SDK and Java 21; Android Studio includes both):
+
+1. On the phone: turn on Developer options and USB debugging, plug it in, set USB mode to
+   File transfer and tap Allow on the debugging prompt.
+2. Run:
+
+```bash
+export JAVA_HOME=/path/to/jdk-21     # e.g. Android Studio's bundled JBR
+npm run android:build                # builds the web app and the debug APK
+npm run android:install              # installs and opens it on the plugged-in phone (needs adb on PATH)
+```
+
+**iPhone** (needs Xcode; signed with the Popp Space, LLC team):
+
+```bash
+npm run ios:open     # builds the web app, copies it in, opens Xcode
+```
+
+In Xcode pick the plugged-in iPhone at the top and press Run. The first time, on the phone, trust the
+developer under Settings → General → VPN & Device Management if asked.
+
+After changing the web app, run `npm run cap:sync` (or the build commands above) so the phone apps get
+the new version.
