@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { setStudioEnvironment } from './necklace';
 import { Occluder } from './occlusion';
+import { Effects } from './background';
 
 /**
  * Fixed-size Three.js stage for the try-on canvas (adapted from the first app's
@@ -14,7 +15,10 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
   readonly accessories = new THREE.Group();
-  private bg: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private bg: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
+  private bgBasic: THREE.MeshBasicMaterial;
+  /** Background scenes (replace the room behind people) and colour filters. */
+  readonly effects: Effects;
   private texture: THREE.VideoTexture | null = null;
   private source: HTMLVideoElement | null = null;
   private lumCanvas = document.createElement('canvas');
@@ -47,8 +51,9 @@ export class Stage {
     key.position.set(-0.4, 0.8, 1);
     this.scene.add(key, new THREE.AmbientLight('#ffffff', 0.35));
 
-    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, depthWrite: false, toneMapped: false });
-    this.bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    this.bgBasic = new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, depthWrite: false, toneMapped: false });
+    this.bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.bgBasic);
+    this.effects = new Effects(this.renderer);
     this.bg.renderOrder = -1;
     this.bg.position.z = -4000;
     this.bg.visible = false;
@@ -78,8 +83,9 @@ export class Stage {
     tex.generateMipmaps = false;
     tex.wrapS = THREE.RepeatWrapping;
     this.texture = tex;
-    this.bg.material.map = tex;
-    this.bg.material.needsUpdate = true;
+    this.bgBasic.map = tex;
+    this.bgBasic.needsUpdate = true;
+    this.effects.setCamera(tex, this.srcW, this.srcH);
     this.bg.visible = true;
     this.setMirror(this.mirror);
   }
@@ -98,6 +104,7 @@ export class Stage {
     if (width === this.srcW && height === this.srcH) return;
     this.srcW = width;
     this.srcH = height;
+    this.effects.setSize(width, height);
     this.layout();
   }
 
@@ -147,6 +154,12 @@ export class Stage {
   }
 
   render() {
+    if (this.texture && this.effects.active) {
+      this.effects.prepare(this.mirror);
+      this.bg.material = this.effects.material;
+    } else {
+      this.bg.material = this.bgBasic;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

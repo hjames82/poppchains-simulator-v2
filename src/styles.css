@@ -516,3 +516,16 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Scene buttons show a small preview of the scene */
+.filter-icon.scene-thumb {
+  width: 84px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.filter-icon.scene-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FilterBar } from './components/FilterBar';
 import { LookBar, type LookInfo } from './components/LookBar';
+import { SceneBar, type SceneInfo } from './components/SceneBar';
+import { SCENES } from './tryon/scenes';
 import { TryOn, getCatalog } from './tryon/engine';
 import { OutputController, type ScreenOption } from './lib/output';
 import { captureCanvas, downloadSnap, shareSnap, type Snap } from './lib/snap';
@@ -24,6 +26,10 @@ export default function App() {
   // "chains": Popp team chains on people's necks (body tracking). "filters": the fun face filters.
   const [mode, setMode] = useState<'chains' | 'filters'>('chains');
   const [looks, setLooks] = useState<LookInfo[]>([]);
+  // Which row is showing under the picture. Scenes work together with chains.
+  const [tab, setTab] = useState<'chains' | 'scenes' | 'filters'>('chains');
+  const [scene, setScene] = useState('');
+  const [scenes, setScenes] = useState<SceneInfo[]>([{ id: '', name: 'Real room' }, ...SCENES.map((x) => ({ id: x.id, name: x.name, sub: x.sub }))]);
   const [look, setLook] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +94,10 @@ export default function App() {
       .then(() => {
         if (cancelled) return;
         setChainDims(engine.size);
+        engine.setScene(sceneRef.current || null);
+        // Preview pictures for the scene buttons (same order: real room, then each scene).
+        const cards = engine.sceneCards();
+        setScenes((list) => list.map((x, i) => ({ ...x, img: cards[i]?.img })));
         engine.onHint = setHint;
         engine.setLook(lookRef.current || null);
         output.setCanvas(canvas);
@@ -107,6 +117,15 @@ export default function App() {
       engine.stop();
     };
   }, [mode, deviceId, orientation, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sceneRef = useRef(scene);
+  useEffect(() => {
+    sceneRef.current = scene;
+    tryOn.current?.setScene(scene || null);
+  }, [scene]);
+  useEffect(() => {
+    setMode(tab === 'filters' ? 'filters' : 'chains');
+  }, [tab]);
 
   const lookRef = useRef(look);
   useEffect(() => {
@@ -193,7 +212,10 @@ export default function App() {
         void takeSnap();
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const step = e.key === 'ArrowRight' ? 1 : -1;
-        if (mode === 'chains' && looks.length) {
+        if (tab === 'scenes') {
+          const i = scenes.findIndex((x) => x.id === scene);
+          setScene(scenes[(i + step + scenes.length) % scenes.length].id);
+        } else if (mode === 'chains' && looks.length) {
           const i = looks.findIndex((l) => l.id === look);
           setLook(looks[(i + step + looks.length) % looks.length].id);
         } else {
@@ -207,7 +229,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [takeSnap, filters, filter, mode, looks, look]);
+  }, [takeSnap, filters, filter, mode, looks, look, tab, scenes, scene]);
 
   const loadScreens = async () => {
     const list = await output.listScreens();
@@ -311,15 +333,20 @@ export default function App() {
         </button>
         <div className="spacer" />
         <div className="mode-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'chains'} className={mode === 'chains' ? 'on' : ''} onClick={() => setMode('chains')}>
+          <button type="button" role="tab" aria-selected={tab === 'chains'} className={tab === 'chains' ? 'on' : ''} onClick={() => setTab('chains')}>
             Chains
           </button>
-          <button type="button" role="tab" aria-selected={mode === 'filters'} className={mode === 'filters' ? 'on' : ''} onClick={() => setMode('filters')}>
+          <button type="button" role="tab" aria-selected={tab === 'scenes'} className={tab === 'scenes' ? 'on' : ''} onClick={() => setTab('scenes')}>
+            Scenes
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'filters'} className={tab === 'filters' ? 'on' : ''} onClick={() => setTab('filters')}>
             Face filters
           </button>
         </div>
-        {mode === 'chains' ? (
+        {tab === 'chains' ? (
           <LookBar looks={looks} active={look} onSelect={setLook} />
+        ) : tab === 'scenes' ? (
+          <SceneBar scenes={scenes} active={scene} onSelect={setScene} />
         ) : (
           <FilterBar filters={filters} active={filter} disabled={false} onSelect={setFilter} />
         )}

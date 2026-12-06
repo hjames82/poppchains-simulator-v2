@@ -145,6 +145,16 @@ export class TryOn {
     requestAnimationFrame(() => this.loop());
   }
 
+  /** Background scene behind people (null = the real room). */
+  setScene(id: string | null) {
+    this.stage.effects.setScene(id);
+  }
+
+  /** The scene choices with preview pictures. */
+  sceneCards() {
+    return this.stage.effects.cards().filter((c) => c.cls === 'scene');
+  }
+
   /** The size the picture is drawn at (after start). */
   get size() {
     return { width: this.stage.W, height: this.stage.H };
