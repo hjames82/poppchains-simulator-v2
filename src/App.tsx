@@ -3,6 +3,7 @@ import { FilterBar } from './components/FilterBar';
 import { OutputController, type ScreenOption } from './lib/output';
 import { captureCanvas, downloadSnap, shareSnap, type Snap } from './lib/snap';
 import { beep, shutter } from './lib/sound';
+import { Capacitor } from '@capacitor/core';
 
 const CANVAS_ID = 'popp-canvas';
 const SIZES = {
@@ -12,6 +13,8 @@ const SIZES = {
 type Orientation = keyof typeof SIZES;
 
 const output = new OutputController();
+// Running as the installed iPhone/Android app: full-screen portrait camera, no monitor output.
+const IS_PHONE = Capacitor.isNativePlatform();
 
 export default function App() {
   const filters = useMemo(() => window.PoppFilters.list(), []);
@@ -21,7 +24,7 @@ export default function App() {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string>(() => localStorage.getItem('popp.deviceId') ?? '');
   const [orientation, setOrientation] = useState<Orientation>(
-    () => (localStorage.getItem('popp.orientation') as Orientation) || 'landscape'
+    () => (IS_PHONE ? 'portrait' : (localStorage.getItem('popp.orientation') as Orientation) || 'landscape')
   );
   const [mirror, setMirror] = useState(true);
   const [timer, setTimer] = useState(0);
@@ -147,7 +150,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${orientation}`}>
+    <div className={`app ${orientation}${IS_PHONE ? ' phone' : ''}`}>
       <header className="topbar">
         <div className="wordmark" aria-label="Popp Chains">
           <span className="ring a" />
@@ -157,6 +160,7 @@ export default function App() {
         <div className="top-actions">
           <button
             type="button"
+            hidden={IS_PHONE}
             className={`pill ${outputOpen ? 'live' : ''}`}
             onClick={() => (outputOpen ? output.close() : void openOutput())}
             title="Show the live feed on another monitor"
@@ -235,7 +239,7 @@ export default function App() {
             <label>
               Camera
               <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-                <option value="">Default camera</option>
+                <option value="">Front camera</option>
                 {devices.map((d, i) => (
                   <option key={d.deviceId || i} value={d.deviceId}>
                     {d.label || `Camera ${i + 1}`}
@@ -243,7 +247,7 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label>
+            <label hidden={IS_PHONE}>
               Frame
               <select value={orientation} onChange={(e) => setOrientation(e.target.value as Orientation)}>
                 <option value="landscape">Landscape 16:9 (TV / monitor)</option>

@@ -68,7 +68,8 @@ src/output/           output window page
 ## Phone app (iPhone and Android)
 
 The same app also runs as a phone app, wrapped with [Capacitor](https://capacitorjs.com) 8.
-App name **Popp Chains**, app id `com.poppchains.camera`. It asks for the camera the first time it opens.
+App name **Popp Chains**, app id `com.poppchains.camera`. It asks for the camera the first time it opens. On the phone it fills the whole screen, uses the
+front (selfie) camera, and hides the monitor-output button.
 Needs Node 22+.
 
 **Android** (needs the Android SDK and Java 21; Android Studio includes both):
@@ -78,7 +79,7 @@ Needs Node 22+.
 2. Run:
 
 ```bash
-export JAVA_HOME=/path/to/jdk-21     # e.g. Android Studio's bundled JBR
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # Java 21 (Temurin or Android Studio JBR)
 npm run android:build                # builds the web app and the debug APK
 npm run android:install              # installs and opens it on the plugged-in phone (needs adb on PATH)
 ```

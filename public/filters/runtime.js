@@ -61,7 +61,11 @@
     var def = registry[options.filter];
     if (!def) return Promise.reject(new Error('Unknown filter: ' + options.filter));
 
-    return doStop().then(function () {
+    return doStop()
+      .then(function () {
+        return options.deviceId ? options.deviceId : frontCameraId();
+      })
+      .then(function (deviceId) {
       return new Promise(function (resolve, reject) {
         var timers = [];
         var videoSettings = {
@@ -70,7 +74,7 @@
           maxWidth: 1920,
           maxHeight: 1920
         };
-        if (options.deviceId) videoSettings.deviceId = options.deviceId;
+        if (deviceId) videoSettings.deviceId = deviceId;
 
         window.JEELIZFACEFILTER.init({
           canvasId: options.canvasId,
@@ -110,6 +114,22 @@
         });
       });
     });
+  }
+
+  // With no camera chosen, use the front (selfie) camera. Jeeliz falls back to any camera when its
+  // size/facing constraints fail, which picked the back camera on iPhone, so pin the front one by id.
+  function frontCameraId() {
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return Promise.resolve(undefined);
+    return md
+      .getUserMedia({ video: { facingMode: { exact: 'user' } }, audio: false })
+      .then(function (stream) {
+        var track = stream.getVideoTracks()[0];
+        var id = track && track.getSettings ? track.getSettings().deviceId : undefined;
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return id;
+      })
+      .catch(function () { return undefined; });
   }
 
   function enqueue(fn) {
