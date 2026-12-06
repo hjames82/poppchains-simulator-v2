@@ -136,7 +136,7 @@ export class Occluder {
   arms: { ax: number; ay: number; bx: number; by: number; r: number }[] = [];
 
   /** Segments one frame and updates the mask texture. */
-  update(source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement, nowMs: number) {
+  update(source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement, nowMs: number, matte?: { w: number; h: number; data: Uint8Array } | null) {
     if (!this.segmenter) return;
     const ts = Math.max(nowMs, this.lastTs + 1);
     this.lastTs = ts;
@@ -150,6 +150,8 @@ export class Occluder {
       person = new Uint8Array(f.length);
       for (let i = 0; i < f.length; i++) person[i] = (1 - f[i]) * 255;
     }
+    // A better person cut-out (video matting), when given at the same size, replaces the soft mask.
+    if (matte && matte.w === mask.width && matte.h === mask.height) person = matte.data;
     this.apply(mask.getAsUint8Array(), mask.width, mask.height, nowMs, person);
     mask.close();
     result.confidenceMasks?.forEach((m) => m.close());

@@ -6,6 +6,7 @@ import { config, fit } from './config';
 import { NecklaceRig, loadFitModel, neckFrameFromLandmarks, type NeckFrame } from './necklace';
 import { probeNeck, type NeckProbe } from './neckprobe';
 import { Occluder } from './occlusion';
+import { Matting } from './matting';
 import { Stage } from './stage';
 import { LM, PersonTracker, PoseDetector, type TrackedPerson } from './tracking';
 
@@ -29,6 +30,13 @@ const HEAD_PULL = Number(q.get('headPull') ?? 0.15);
 const OLD_FIT = q.get('oldFit') === '1';
 /** Width of the picture the trackers see (?trackWidth=0 = full camera size). */
 const TRACK_WIDTH = Number(q.get('trackWidth') ?? 640);
+/**
+ * ?matting=1: scenes use the Robust Video Matting model instead of the basic
+ * outline. Off by default: in Chrome it runs on one CPU thread only (about
+ * 80-125 ms a frame; WebGPU took 1.7-2.7 s and threads never started), and it
+ * dropped heads in group pictures.
+ */
+const MATTING = q.get('matting') === '1';
 
 export interface TryOnOptions {
   width: number;
@@ -87,6 +95,7 @@ export class TryOn {
   private lastT = 0;
   private segFrame = 0;
   private analysed = 0;
+  private matting: Matting | null = null;
   private tracked: TrackedPerson[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -102,7 +111,8 @@ export class TryOn {
     this.stage.mirror = opts.mirror;
     onStatus('Starting camera…');
     const portrait = opts.height > opts.width;
-    if (!opts.deviceId) opts = { ...opts, deviceId: await preferredCamera() };
+    const testVideo = new URLSearchParams(location.search).get('testVideo');
+    if (!opts.deviceId && !testVideo) opts = { ...opts, deviceId: await preferredCamera() };
     // Best picture the camera offers: the iPhone as a Mac camera gives up to
     // 1920x1440 (its full 4:3 view, more of the chest than 16:9) at 60 fps;
     // more frames per second = smoother, steadier tracking.
@@ -114,7 +124,6 @@ export class TryOn {
       ...(opts.deviceId ? { deviceId: { exact: opts.deviceId } } : { facingMode: 'user' }),
     };
     // ?testVideo=<url> plays a video file instead of the camera (for testing without people).
-    const testVideo = new URLSearchParams(location.search).get('testVideo');
     if (testVideo) {
       this.stream = new MediaStream();
       this.video.loop = true;
@@ -148,6 +157,15 @@ export class TryOn {
   /** Background scene behind people (null = the real room). */
   setScene(id: string | null) {
     this.stage.effects.setScene(id);
+    if (id && !this.matting && MATTING) {
+      const m = new Matting();
+      this.matting = m;
+      m.init().catch((err) => {
+        console.warn('Video matting unavailable; scenes use the basic outline', err);
+        this.matting = null;
+      });
+    }
+    this.matting?.reset();
   }
 
   /** The scene choices with preview pictures. */
@@ -254,7 +272,7 @@ export class TryOn {
   /** Test hook: the camera's actual settings and analysed frames so far. */
   cameraInfo() {
     const t = this.stream?.getVideoTracks()[0];
-    return { settings: t?.getSettings(), label: t?.label, analysed: this.analysed };
+    return { settings: t?.getSettings(), label: t?.label, analysed: this.analysed, matting: this.matting && { state: this.matting.state, iso: crossOriginIsolated, backend: this.matting.backend, ms: this.matting.lastMs, runs: this.matting.runs, avgMs: this.matting.totalMs / Math.max(1, this.matting.runs) } };
   }
 
   /** Test hook: each person's chain as drawn this frame. */
@@ -301,7 +319,16 @@ export class TryOn {
       // 1920x1440 camera picture made every frame several times slower.
       const src = TRACK_WIDTH > 0 && vw > TRACK_WIDTH ? this.shrink(v, vw, vh) : v;
       const poses = this.detector.detect(src, nowMs);
-      if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(src, nowMs);
+      // With a scene on, the video-matting model cuts people out (cleaner hair and edges).
+      const sceneOn = this.stage.effects.scene !== null;
+      if (sceneOn && this.matting?.ready) {
+        const w = src === v ? vw : this.small.width;
+        const h = src === v ? vh : this.small.height;
+        this.matting.push(src, w, h);
+      }
+      const m = this.matting?.latest;
+      const matte = sceneOn && m && nowMs - m.at < 300 ? m : null;
+      if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(src, nowMs, matte);
       this.tracked = this.tracker.update(poses, t, vw && vh ? vw / vh : 16 / 9).filter((p) => p.confirmed);
       this.updateHint(t, poses);
     }

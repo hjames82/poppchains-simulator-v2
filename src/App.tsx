@@ -28,7 +28,8 @@ export default function App() {
   const [looks, setLooks] = useState<LookInfo[]>([]);
   // Which row is showing under the picture. Scenes work together with chains.
   const [tab, setTab] = useState<'chains' | 'scenes' | 'filters'>('chains');
-  const [scene, setScene] = useState('');
+  // ?scene=<id> starts with that background scene (e.g. gold, studio).
+  const [scene, setScene] = useState(() => new URLSearchParams(location.search).get('scene') ?? '');
   const [scenes, setScenes] = useState<SceneInfo[]>([{ id: '', name: 'Real room' }, ...SCENES.map((x) => ({ id: x.id, name: x.name, sub: x.sub }))]);
   const [look, setLook] = useState<string>('');
   const [loading, setLoading] = useState(true);
