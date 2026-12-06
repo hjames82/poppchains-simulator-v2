@@ -27,6 +27,8 @@ const USE_LEARNED = q.get('learned') === '1';
 const HEAD_PULL = Number(q.get('headPull') ?? 0.15);
 /** ?oldFit=1: the first app's fitting (for comparison). */
 const OLD_FIT = q.get('oldFit') === '1';
+/** Width of the picture the trackers see (?trackWidth=0 = full camera size). */
+const TRACK_WIDTH = Number(q.get('trackWidth') ?? 640);
 
 export interface TryOnOptions {
   width: number;
@@ -82,6 +84,7 @@ export class TryOn {
   private lastVideoTime = -1;
   private lastT = 0;
   private segFrame = 0;
+  private analysed = 0;
   private tracked: TrackedPerson[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -98,9 +101,14 @@ export class TryOn {
     onStatus('Starting camera…');
     const portrait = opts.height > opts.width;
     if (!opts.deviceId) opts = { ...opts, deviceId: await preferredCamera() };
+    // Best picture the camera offers: the iPhone as a Mac camera gives up to
+    // 1920x1440 (its full 4:3 view, more of the chest than 16:9) at 60 fps;
+    // more frames per second = smoother, steadier tracking.
+    const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
     const video: MediaTrackConstraints = {
       width: { ideal: portrait ? 1080 : 1920 },
-      height: { ideal: portrait ? 1920 : 1080 },
+      height: { ideal: portrait ? 1920 : phone ? 1080 : 1440 },
+      frameRate: { ideal: phone ? 30 : 60 },
       ...(opts.deviceId ? { deviceId: { exact: opts.deviceId } } : { facingMode: 'user' }),
     };
     // ?testVideo=<url> plays a video file instead of the camera (for testing without people).
@@ -120,7 +128,9 @@ export class TryOn {
     if (!this.occluder.ready) await this.occluder.init().catch((err) => console.warn('Segmentation unavailable', err));
     if (!this.stream) return; // stopped while loading
     this.running = true;
-    if (testVideo) (window as unknown as { __tryOn: TryOn }).__tryOn = this;
+    if (testVideo || q.has('debug')) (window as unknown as { __tryOn: TryOn }).__tryOn = this;
+    const recSecs = Number(q.get('record'));
+    if (recSecs > 0) void this.record(recSecs, onStatus);
     this.lastT = performance.now() / 1000;
     requestAnimationFrame(() => this.loop());
   }
@@ -133,6 +143,70 @@ export class TryOn {
   setLook(lookId: string | null) {
     this.look = this.catalog?.looks.find((l) => l.id === lookId) ?? null;
     for (const p of this.people.values()) this.dress(p);
+  }
+
+  /**
+   * ?record=<seconds>: after a 3 s countdown, records the chain fit every frame
+   * and a small picture every 3rd frame, then sends it to the dev/preview server
+   * (saved in ~/popp-chains-data/rec/) so the fit can be reviewed and measured.
+   */
+  private async record(secs: number, onStatus: (s: string) => void) {
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99;background:#c00;color:#fff;font:700 18px system-ui;padding:8px 18px;border-radius:999px';
+    document.body.appendChild(banner);
+    for (let n = 3; n > 0; n--) {
+      banner.textContent = `Recording test in ${n}… move around naturally`;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    const frames: unknown[] = [];
+    const pics: { t: number; jpg: string }[] = [];
+    const small = document.createElement('canvas');
+    small.width = 640;
+    small.height = Math.round((640 * this.canvas.height) / this.canvas.width);
+    const t0 = performance.now();
+    let i = 0;
+    let lastAnalysed = -1;
+    await new Promise<void>((done) => {
+      const tick = () => {
+        const t = performance.now() - t0;
+        banner.textContent = `● Recording test ${Math.ceil(secs - t / 1000)} s`;
+        if (this.analysed !== lastAnalysed) {
+          lastAnalysed = this.analysed;
+          frames.push({
+            t,
+            people: [...this.people.entries()].map(([id, p]) => {
+              const f = p.rig.shown;
+              const tp = this.tracked.find((x) => x.id === id);
+              return {
+                id,
+                size: p.size,
+                f: f && { s: f.sizeRef, nx: f.neckTop.x, ny: f.neckTop.y, bx: f.bottom.x, by: f.bottom.y, mx: f.mid?.x, my: f.mid?.y },
+                lm: tp?.landmarks.slice(0, 13).map((l) => [+l.x.toFixed(4), +l.y.toFixed(4), +l.v.toFixed(2)]),
+              };
+            }),
+          });
+          if (i++ % 3 === 0) {
+            small.getContext('2d')!.drawImage(this.canvas, 0, 0, small.width, small.height);
+            pics.push({ t, jpg: small.toDataURL('image/jpeg', 0.8) });
+          }
+        }
+        if (t < secs * 1000 && this.running) requestAnimationFrame(tick);
+        else done();
+      };
+      requestAnimationFrame(tick);
+    });
+    banner.textContent = 'Saving test recording…';
+    const body = JSON.stringify({ camera: this.cameraInfo(), canvas: [this.canvas.width, this.canvas.height], secs, frames, pics, ua: navigator.userAgent });
+    const ok = await fetch('/__rec', { method: 'POST', body }).then((r) => r.ok).catch(() => false);
+    banner.textContent = ok ? 'Test recording saved ✓' : 'Could not save the test recording';
+    setTimeout(() => banner.remove(), 3000);
+    void onStatus;
+  }
+
+  /** Test hook: the camera's actual settings and analysed frames so far. */
+  cameraInfo() {
+    const t = this.stream?.getVideoTracks()[0];
+    return { settings: t?.getSettings(), label: t?.label, analysed: this.analysed };
   }
 
   /** Test hook: each person's chain as drawn this frame. */
@@ -173,8 +247,13 @@ export class TryOn {
       const vw = v.videoWidth;
       const vh = v.videoHeight;
       if (vw && vh) this.stage.updateSourceSize(vw, vh);
-      const poses = this.detector.detect(v, nowMs);
-      if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(v, nowMs);
+      this.analysed++;
+      // Track on a small copy: the models work at 256 px anyway, and the
+      // outline (segmentation) mask comes back at the input size, so a full
+      // 1920x1440 camera picture made every frame several times slower.
+      const src = TRACK_WIDTH > 0 && vw > TRACK_WIDTH ? this.shrink(v, vw, vh) : v;
+      const poses = this.detector.detect(src, nowMs);
+      if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(src, nowMs);
       this.tracked = this.tracker.update(poses, t, vw && vh ? vw / vh : 16 / 9).filter((p) => p.confirmed);
     }
     this.syncPeople();
@@ -182,6 +261,16 @@ export class TryOn {
     this.stage.matchLighting(t);
     this.stage.render();
     requestAnimationFrame(() => this.loop());
+  }
+
+  private small = document.createElement('canvas');
+  private shrink(v: HTMLVideoElement, vw: number, vh: number) {
+    const c = this.small;
+    const w = TRACK_WIDTH;
+    const h = Math.round((w * vh) / vw);
+    if (c.width !== w || c.height !== h) (c.width = w), (c.height = h);
+    c.getContext('2d')!.drawImage(v, 0, 0, w, h);
+    return c;
   }
 
   private syncPeople() {

@@ -53,6 +53,8 @@ export default function App() {
   const tryOn = useRef<TryOn | null>(null);
   const busy = useRef(false);
   const size = SIZES[orientation];
+  // The chains canvas is drawn at full HD for a sharp picture on the monitor.
+  const chainSize = orientation === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
 
   // The team looks (chain + pendant) from public/catalog.json.
   useEffect(() => {
@@ -79,7 +81,7 @@ export default function App() {
     setError(null);
     window.PoppFilters.stop();
     engine
-      .start({ ...size, deviceId: deviceId || undefined, mirror })
+      .start({ ...chainSize, deviceId: deviceId || undefined, mirror })
       .then(() => {
         if (cancelled) return;
         engine.setLook(lookRef.current || null);
@@ -254,7 +256,7 @@ export default function App() {
       <main className="stage-wrap">
         <div className="stage" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
           <canvas id={CANVAS_ID} ref={canvasRef} className={mirror ? 'mirror' : ''} hidden={mode !== 'filters'} />
-          <canvas ref={chainCanvasRef} width={size.width} height={size.height} hidden={mode !== 'chains'} />
+          <canvas ref={chainCanvasRef} width={chainSize.width} height={chainSize.height} hidden={mode !== 'chains'} />
           {loading && (
             <div className="overlay">
               <div className="spinner" />
