@@ -76,6 +76,13 @@ export function neckFrameFromLandmarks(
   measured?: { a: { x: number; y: number }; b: { x: number; y: number } } | null,
   /** Real scale from a depth camera (screen pixels per inch at the chest), when known. */
   metricPxPerIn?: number | null,
+  /**
+   * Steadier fit for live video: `bodySize` is the person's smoothed shoulder
+   * width (world px), used instead of head-based guesses; `headPull` is how much
+   * the head's sideways position moves the chain (the first app used 0.5);
+   * `learned` turns the photo-trained model (which reads the face) on or off.
+   */
+  opts: { bodySize?: number | null; headPull?: number; learned?: boolean } = {},
 ): NeckFrame | null {
   const l = lm[LM.leftShoulder];
   const r = lm[LM.rightShoulder];
@@ -107,7 +114,7 @@ export function neckFrameFromLandmarks(
   const eyeRef = eyeL && eyeR && eyeL.v > 0.5 && eyeR.v > 0.5 ? Math.hypot(eyeL.x - eyeR.x, eyeL.y - eyeR.y) * 4.0 : 0;
   // With depth (iPhone LiDAR) the real size is known; otherwise guess it from
   // typical adult proportions.
-  const sizeRef = metricPxPerIn ? metricPxPerIn * fit.shoulderWidthIn : Math.max(shoulderPx, headDist * 1.6, eyeRef);
+  const sizeRef = metricPxPerIn ? metricPxPerIn * fit.shoulderWidthIn : opts.bodySize || Math.max(shoulderPx, headDist * 1.6, eyeRef);
   const pxPerIn = sizeRef / fit.shoulderWidthIn;
 
   // The neck sits under the head, not always halfway between the shoulders
@@ -116,7 +123,7 @@ export function neckFrameFromLandmarks(
   const m2 = lm[LM.mouthRight];
   const headX =
     m1 && m2 && m1.v > 0.4 && m2.v > 0.4 ? v2((m1.x + m2.x) / 2, (m1.y + m2.y) / 2) : v2(nose.x, nose.y);
-  const centre = mid.clone().addScaledVector(side, headX.sub(mid).dot(side) * 0.5);
+  const centre = mid.clone().addScaledVector(side, headX.sub(mid).dot(side) * (opts.headPull ?? 0.5));
   centre.addScaledVector(up, fit.offsetY * sizeRef);
 
   // Neck width when it can't be measured: from the ears if visible (the neck is
@@ -135,7 +142,7 @@ export function neckFrameFromLandmarks(
 
   // The trained model (when loaded) knows from real photos where the chain
   // leaves the neck; the tuning sliders still nudge it.
-  const learned = fitModel ? predictChain(fitModel, lm) : null;
+  const learned = fitModel && opts.learned !== false ? predictChain(fitModel, lm) : null;
   if (learned) {
     const mc = v2((learned.L.x + learned.R.x) / 2, (learned.L.y + learned.R.y) / 2);
     const half = Math.hypot(learned.L.x - learned.R.x, learned.L.y - learned.R.y) / 2;
@@ -402,6 +409,8 @@ export class NecklaceRig {
   private pendantItem: PendantItem | null = null;
   private pendant: THREE.Object3D | null = null;
   private bail: THREE.Mesh;
+  /** Plastic chains: the keyring + swivel clip the pendant hangs from (sizes in inches). */
+  private hardware = new THREE.Group();
   private loadToken = 0;
   private pos: V2 | null = null;
   private vel = v2();
@@ -422,6 +431,26 @@ export class NecklaceRig {
     this.bail.visible = false;
     this.bail.renderOrder = 3;
     this.group.add(this.bail);
+    // The real Popp hardware: a black split keyring (about 1" across) through the
+    // last link, then a swivel clip whose hook goes through the pendant's hole.
+    const dark = metalMaterial('black');
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 10, 40), dark);
+    ring.position.y = -0.45;
+    ring.rotation.y = 0.5;
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 20), dark);
+    eye.position.y = -1.05;
+    eye.rotation.y = Math.PI / 2;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.32, 14), dark);
+    barrel.position.y = -1.32;
+    const hook = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.6, 6, 12), dark);
+    hook.position.y = -1.85;
+    const hookEye = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 20), dark);
+    hookEye.position.y = -2.25;
+    this.hardware.add(ring, eye, barrel, hook, hookEye);
+    this.hardware.visible = false;
+    this.hardware.renderOrder = 3;
+    this.hardware.traverse((o) => (o.renderOrder = 3));
+    this.group.add(this.hardware);
   }
 
   get chainId() {
@@ -705,13 +734,25 @@ export class NecklaceRig {
     const widthPx = (this.chain?.widthMm ?? 4) * fit.chainScale * (pxPerIn / 25.4);
     // Plastic chains: the pendant hangs from a black clip about an inch across.
     const bailR = this.style?.plastic ? 0.5 * pxPerIn * fit.chainScale : Math.max(widthPx * 1.1, 0.12 * pxPerIn);
-    this.bail.visible = hasPendant;
+    const keyring = !!this.style?.plastic;
+    this.bail.visible = hasPendant && !keyring;
+    this.hardware.visible = hasPendant && keyring;
     if (hasPendant && this.pendant && this.pendantItem) {
       const hang = v2(Math.sin(swing), -Math.cos(swing)).rotateAround(v2(), angle);
       this.bail.position.set(bottom.x + hang.x * bailR * 0.6, bottom.y + hang.y * bailR * 0.6, 14);
       this.bail.rotation.set(0, 1.15, angle + swing, 'ZYX');
       this.bail.scale.setScalar(bailR * 2);
-      const top = v2(bottom.x, bottom.y).addScaledVector(hang, bailR * 1.5 + (this.pendantItem.dropIn ?? 0) * pxPerIn);
+      // Keyring + clip: about 2.3" from the last link to the pendant's hole.
+      const hwIn = 2.3 * fit.chainScale;
+      if (keyring) {
+        this.hardware.position.set(bottom.x, bottom.y, 14);
+        this.hardware.rotation.set(0, 0, angle + swing);
+        this.hardware.scale.setScalar(pxPerIn * fit.chainScale);
+      }
+      const top = v2(bottom.x, bottom.y).addScaledVector(
+        hang,
+        keyring ? (hwIn + Math.max(0, (this.pendantItem.dropIn ?? 0) - 1.15)) * pxPerIn : bailR * 1.5 + (this.pendantItem.dropIn ?? 0) * pxPerIn,
+      );
       this.pendant.position.set(top.x, top.y, 20);
       // The pendant turns with the body (round its hanging cord), so a turned
       // customer sees it side-on, and its black back when turned far.

@@ -16,7 +16,17 @@ interface Person {
   lastFrame: NeckFrame | null;
   lastFrameAt: number;
   look: string | null;
+  /** Smoothed shoulder width (world px): how big the chain is drawn. */
+  size: number;
 }
+
+const q = new URLSearchParams(location.search);
+/** ?learned=1: use the photo-trained fit model (it reads the face, so it moves with the head). */
+const USE_LEARNED = q.get('learned') === '1';
+/** How much the head's sideways position pulls the chain (0 = shoulders only). */
+const HEAD_PULL = Number(q.get('headPull') ?? 0.15);
+/** ?oldFit=1: the first app's fitting (for comparison). */
+const OLD_FIT = q.get('oldFit') === '1';
 
 export interface TryOnOptions {
   width: number;
@@ -24,6 +34,31 @@ export interface TryOnOptions {
   /** A specific camera; otherwise the front (selfie) camera. */
   deviceId?: string;
   mirror: boolean;
+}
+
+/**
+ * On a computer, the camera to use when none is chosen in Settings: the iPhone
+ * (Continuity Camera, e.g. "PRO17 Camera") rather than the built-in or USB webcam.
+ * ?camera=<part of a name> picks another. Phones use their own front camera.
+ */
+async function preferredCamera(): Promise<string | undefined> {
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent)) return undefined;
+  const md = navigator.mediaDevices;
+  if (!md?.enumerateDevices) return undefined;
+  let cams = (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  if (cams.length && !cams[0].label) {
+    // Names are hidden until camera access is allowed once.
+    const s = await md.getUserMedia({ video: true }).catch(() => null);
+    s?.getTracks().forEach((t) => t.stop());
+    cams = (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  }
+  const want = new URLSearchParams(location.search).get('camera');
+  const match = want
+    ? cams.find((c) => c.label.toLowerCase().includes(want.toLowerCase()))
+    : (cams.find((c) => /pro17/i.test(c.label)) ??
+      cams.find((c) => /iphone/i.test(c.label)) ??
+      cams.find((c) => /camera$/i.test(c.label.trim()) && !/facetime|brio|logitech|desk view|obs|virtual/i.test(c.label)));
+  return match?.deviceId;
 }
 
 let catalogPromise: Promise<Catalog> | null = null;
@@ -62,6 +97,7 @@ export class TryOn {
     this.stage.mirror = opts.mirror;
     onStatus('Starting camera…');
     const portrait = opts.height > opts.width;
+    if (!opts.deviceId) opts = { ...opts, deviceId: await preferredCamera() };
     const video: MediaTrackConstraints = {
       width: { ideal: portrait ? 1080 : 1920 },
       height: { ideal: portrait ? 1920 : 1080 },
@@ -84,6 +120,7 @@ export class TryOn {
     if (!this.occluder.ready) await this.occluder.init().catch((err) => console.warn('Segmentation unavailable', err));
     if (!this.stream) return; // stopped while loading
     this.running = true;
+    if (testVideo) (window as unknown as { __tryOn: TryOn }).__tryOn = this;
     this.lastT = performance.now() / 1000;
     requestAnimationFrame(() => this.loop());
   }
@@ -96,6 +133,11 @@ export class TryOn {
   setLook(lookId: string | null) {
     this.look = this.catalog?.looks.find((l) => l.id === lookId) ?? null;
     for (const p of this.people.values()) this.dress(p);
+  }
+
+  /** Test hook: each person's chain as drawn this frame. */
+  shownFrames() {
+    return [...this.people.entries()].map(([id, p]) => ({ id, f: p.rig.shown }));
   }
 
   get peopleInView() {
@@ -154,7 +196,7 @@ export class TryOn {
       if (this.people.has(tp.id)) continue;
       const rig = new NecklaceRig();
       this.stage.accessories.add(rig.group);
-      const p: Person = { rig, neck: null, neckAt: 0, lastFrame: null, lastFrameAt: 0, look: null };
+      const p: Person = { rig, neck: null, neckAt: 0, lastFrame: null, lastFrameAt: 0, look: null, size: 0 };
       this.people.set(tp.id, p);
       this.dress(p);
     }
@@ -180,13 +222,47 @@ export class TryOn {
       const inView =
         inside(l[LM.nose].x, l[LM.nose].y) &&
         inside((l[LM.leftShoulder].x + l[LM.rightShoulder].x) / 2, (l[LM.leftShoulder].y + l[LM.rightShoulder].y) / 2);
-      let frame = inView ? neckFrameFromLandmarks(world, this.lengthIn(), measured, null) : null;
+      this.updateSize(p, world, dt);
+      let frame = inView
+        ? neckFrameFromLandmarks(world, this.lengthIn(), measured, null, OLD_FIT ? {} : { bodySize: p.size, headPull: HEAD_PULL, learned: USE_LEARNED })
+        : null;
       const now = performance.now() / 1000;
       if (frame) (p.lastFrame = frame), (p.lastFrameAt = now);
       else if (inView && p.lastFrame && now - p.lastFrameAt < 0.6) frame = p.lastFrame;
       else p.lastFrame = null;
       p.rig.update(frame, dt, null);
     }
+  }
+
+  /**
+   * The person's size comes from the shoulders, not the head, and changes slowly:
+   * nodding, tilting or turning the head must not resize the chain. When the
+   * shoulders can't be trusted (cut off, or the body turned so they look narrow)
+   * the last good size is kept.
+   */
+  private updateSize(p: Person, w: { x: number; y: number; v: number }[], dt: number) {
+    const ls = w[LM.leftShoulder];
+    const rs = w[LM.rightShoulder];
+    const nose = w[LM.nose];
+    const shoulder = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+    const W = this.stage.W / 2;
+    const H = this.stage.H / 2;
+    const onScreen = (pt: { x: number; y: number }) => Math.abs(pt.x) < W * 0.98 && Math.abs(pt.y) < H * 0.98;
+    const good = ls.v > 0.6 && rs.v > 0.6 && onScreen(ls) && onScreen(rs);
+    const midX = (ls.x + rs.x) / 2;
+    const midY = (ls.y + rs.y) / 2;
+    const headDist = Math.hypot(nose.x - midX, nose.y - midY);
+    // Facing the camera the shoulders are much wider than the nose is high above
+    // them; turned sideways they look narrow, so don't shrink the chain then.
+    const turned = shoulder < headDist * 1.25;
+    if (!p.size) {
+      p.size = good && !turned ? shoulder : Math.max(shoulder, headDist * 1.6);
+      return;
+    }
+    if (!good || turned) return;
+    // Grows quickly (someone stepping closer), shrinks slowly.
+    const tau = shoulder > p.size ? 0.5 : 1.2;
+    p.size += (shoulder - p.size) * (1 - Math.exp(-Math.min(dt, 0.1) / tau));
   }
 
   /** Neck width from the segmentation (where neck skin meets the collar), smoothed. */

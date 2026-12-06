@@ -36,7 +36,7 @@ export const config = {
   /** Maximum number of people tracked at once. */
   maxPeople: Math.max(1, Math.min(6, num('maxPeople', isMobile ? 3 : 6))),
   /** Pose model: lite (fastest), full, heavy (most accurate; fine on Apple silicon). Phones default to lite. */
-  model: (['lite', 'full', 'heavy'].includes(q.get('model') ?? '') ? q.get('model') : isMobile ? 'lite' : 'full') as PoseModel,
+  model: (['lite', 'full', 'heavy'].includes(q.get('model') ?? '') ? q.get('model') : /Android/i.test(navigator.userAgent) ? 'lite' : 'full') as PoseModel,
   /** Requested camera resolution: 1080 or 4k. */
   resolution: q.get('res') === '4k' ? '4k' : '1080',
   /**

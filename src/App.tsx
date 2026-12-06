@@ -323,7 +323,7 @@ export default function App() {
             <label>
               Camera
               <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-                <option value="">Front camera</option>
+                <option value="">{IS_PHONE ? 'Front camera' : 'iPhone (automatic)'}</option>
                 {devices.map((d, i) => (
                   <option key={d.deviceId || i} value={d.deviceId}>
                     {d.label || `Camera ${i + 1}`}
