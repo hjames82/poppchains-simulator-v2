@@ -19,8 +19,8 @@ export class Stage {
   private bgBasic: THREE.MeshBasicMaterial;
   /** Background scenes (replace the room behind people) and colour filters. */
   readonly effects: Effects;
-  private texture: THREE.VideoTexture | null = null;
-  private source: HTMLVideoElement | null = null;
+  private texture: THREE.Texture | null = null;
+  private source: HTMLVideoElement | HTMLCanvasElement | null = null;
   private lumCanvas = document.createElement('canvas');
   private lumAt = 0;
   private exposure = 1.05;
@@ -72,12 +72,12 @@ export class Stage {
     this.layout();
   }
 
-  setSource(video: HTMLVideoElement) {
+  setSource(video: HTMLVideoElement | HTMLCanvasElement) {
     this.texture?.dispose();
     this.source = video;
-    this.srcW = video.videoWidth || 16;
-    this.srcH = video.videoHeight || 9;
-    const tex = new THREE.VideoTexture(video);
+    this.srcW = (video instanceof HTMLVideoElement ? video.videoWidth : video.width) || 16;
+    this.srcH = (video instanceof HTMLVideoElement ? video.videoHeight : video.height) || 9;
+    const tex = video instanceof HTMLVideoElement ? new THREE.VideoTexture(video) : new THREE.CanvasTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
@@ -151,6 +151,11 @@ export class Stage {
   toWorld(nx: number, ny: number) {
     const s = this.toScreen(nx, ny);
     return { x: s.x - this.W / 2, y: this.H / 2 - s.y };
+  }
+
+  /** A canvas source has a new picture: upload it on the next render. */
+  newFrame() {
+    if (this.texture && this.source instanceof HTMLCanvasElement) this.texture.needsUpdate = true;
   }
 
   render() {

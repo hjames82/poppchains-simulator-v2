@@ -7,6 +7,7 @@ import { NecklaceRig, loadFitModel, neckFrameFromLandmarks, type NeckFrame } fro
 import { probeNeck, type NeckProbe } from './neckprobe';
 import { Occluder } from './occlusion';
 import { Matting } from './matting';
+import { VisionSource } from './visionSource';
 import { Stage } from './stage';
 import { LM, PersonTracker, PoseDetector, type TrackedPerson } from './tracking';
 
@@ -96,6 +97,7 @@ export class TryOn {
   private segFrame = 0;
   private analysed = 0;
   private matting: Matting | null = null;
+  private vision: VisionSource | null = null;
   private tracked: TrackedPerson[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -112,36 +114,48 @@ export class TryOn {
     onStatus('Starting camera…');
     const portrait = opts.height > opts.width;
     const testVideo = new URLSearchParams(location.search).get('testVideo');
-    if (!opts.deviceId && !testVideo) opts = { ...opts, deviceId: await preferredCamera() };
+    const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+    const wantsVision = !testVideo && !phone && q.get('vision') !== '0';
+    if (!opts.deviceId && !testVideo && !wantsVision) opts = { ...opts, deviceId: await preferredCamera() };
     // Best picture the camera offers: the iPhone as a Mac camera gives up to
     // 1920x1440 (its full 4:3 view, more of the chest than 16:9) at 60 fps;
     // more frames per second = smoother, steadier tracking.
-    const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
     const video: MediaTrackConstraints = {
       width: { ideal: portrait ? 1080 : 1920 },
       height: { ideal: portrait ? 1920 : phone ? 1080 : 1440 },
       frameRate: { ideal: phone ? 30 : 60 },
       ...(opts.deviceId ? { deviceId: { exact: opts.deviceId } } : { facingMode: 'user' }),
     };
+    // On a computer, the Popp Vision helper (mac-helper/) gives the iPhone picture
+    // with Apple Vision's person cut-out; without it, Chrome films directly.
+    if (!testVideo && !phone && !opts.deviceId && q.get('vision') !== '0') {
+      onStatus('Connecting to Popp Vision…');
+      const vs = new VisionSource();
+      if (await vs.connect()) this.vision = vs;
+    }
     // ?testVideo=<url> plays a video file instead of the camera (for testing without people).
-    if (testVideo) {
+    if (this.vision) {
+      this.stream = new MediaStream();
+    } else if (testVideo) {
       this.stream = new MediaStream();
       this.video.loop = true;
       this.video.src = testVideo;
     } else {
+      if (!opts.deviceId) opts = { ...opts, deviceId: await preferredCamera() };
+      if (opts.deviceId) video.deviceId = { exact: opts.deviceId };
       this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       this.video.srcObject = this.stream;
     }
-    await this.video.play();
+    if (!this.vision) await this.video.play();
     // On a computer, draw the whole camera picture (the iPhone's is 4:3): cutting
     // it to 16:9 cut off people's necks and chests when the camera sat high.
-    const vw = this.video.videoWidth;
-    const vh = this.video.videoHeight;
+    const vw = this.vision ? this.vision.canvas.width : this.video.videoWidth;
+    const vh = this.vision ? this.vision.canvas.height : this.video.videoHeight;
     if (opts.matchCamera && vw && vh) {
       const long = Math.max(opts.width, opts.height);
       this.stage.setSize(vw >= vh ? long : Math.round((long * vw) / vh), vw >= vh ? Math.round((long * vh) / vw) : long);
     }
-    this.stage.setSource(this.video);
+    this.stage.setSource(this.vision ? this.vision.canvas : this.video);
     this.catalog = await getCatalog();
     if (!this.detector.ready) await this.detector.init(onStatus);
     if (!this.occluder.ready) await this.occluder.init().catch((err) => console.warn('Segmentation unavailable', err));
@@ -272,7 +286,7 @@ export class TryOn {
   /** Test hook: the camera's actual settings and analysed frames so far. */
   cameraInfo() {
     const t = this.stream?.getVideoTracks()[0];
-    return { settings: t?.getSettings(), label: t?.label, analysed: this.analysed, matting: this.matting && { state: this.matting.state, iso: crossOriginIsolated, backend: this.matting.backend, ms: this.matting.lastMs, runs: this.matting.runs, avgMs: this.matting.totalMs / Math.max(1, this.matting.runs) } };
+    return { vision: this.vision && { fps: this.vision.fps, w: this.vision.canvas.width, h: this.vision.canvas.height }, settings: t?.getSettings(), label: t?.label, analysed: this.analysed, matting: this.matting && { state: this.matting.state, iso: crossOriginIsolated, backend: this.matting.backend, ms: this.matting.lastMs, runs: this.matting.runs, avgMs: this.matting.totalMs / Math.max(1, this.matting.runs) } };
   }
 
   /** Test hook: each person's chain as drawn this frame. */
@@ -307,11 +321,14 @@ export class TryOn {
     const dt = Math.min(0.1, t - this.lastT);
     this.lastT = t;
 
-    const v = this.video;
-    if (v.readyState >= 2 && v.currentTime !== this.lastVideoTime) {
-      this.lastVideoTime = v.currentTime;
-      const vw = v.videoWidth;
-      const vh = v.videoHeight;
+    const vis = this.vision;
+    const v: HTMLVideoElement | HTMLCanvasElement = vis ? vis.canvas : this.video;
+    const frameKey = vis ? vis.frameId : this.video.readyState >= 2 ? this.video.currentTime : this.lastVideoTime;
+    if (frameKey !== this.lastVideoTime) {
+      this.lastVideoTime = frameKey;
+      const vw = vis ? vis.canvas.width : this.video.videoWidth;
+      const vh = vis ? vis.canvas.height : this.video.videoHeight;
+      if (vis) this.stage.newFrame();
       if (vw && vh) this.stage.updateSourceSize(vw, vh);
       this.analysed++;
       // Track on a small copy: the models work at 256 px anyway, and the
@@ -327,7 +344,8 @@ export class TryOn {
         this.matting.push(src, w, h);
       }
       const m = this.matting?.latest;
-      const matte = sceneOn && m && nowMs - m.at < 300 ? m : null;
+      // Apple Vision's cut-out (from the helper) is the best one available.
+      const matte = vis?.mask ?? (sceneOn && m && nowMs - m.at < 300 ? m : null);
       if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(src, nowMs, matte);
       this.tracked = this.tracker.update(poses, t, vw && vh ? vw / vh : 16 / 9).filter((p) => p.confirmed);
       this.updateHint(t, poses);
@@ -340,7 +358,7 @@ export class TryOn {
   }
 
   private small = document.createElement('canvas');
-  private shrink(v: HTMLVideoElement, vw: number, vh: number) {
+  private shrink(v: HTMLVideoElement | HTMLCanvasElement, vw: number, vh: number) {
     const c = this.small;
     const w = TRACK_WIDTH;
     const h = Math.round((w * vh) / vw);
@@ -454,6 +472,8 @@ export class TryOn {
     for (const p of this.people.values()) p.rig.dispose();
     this.people.clear();
     this.stream?.getTracks().forEach((t) => t.stop());
+    this.vision?.close();
+    this.vision = null;
     this.stream = null;
     this.video.srcObject = null;
     this.video.removeAttribute('src');

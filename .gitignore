@@ -4,3 +4,4 @@ node_modules
 .DS_Store
 public/mediapipe
 public/_mock
+mac-helper/build/
