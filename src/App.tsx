@@ -44,7 +44,7 @@ export default function App() {
   const [outputOpen, setOutputOpen] = useState(false);
   const [screens, setScreens] = useState<ScreenOption[]>([]);
   const [screenId, setScreenId] = useState('');
-  const [fit, setFit] = useState<'contain' | 'cover'>('cover');
+  const [fit, setFit] = useState<'contain' | 'cover'>('contain');
   const [showBrand, setShowBrand] = useState(true);
   const [snapHold, setSnapHold] = useState(4);
 
@@ -55,6 +55,9 @@ export default function App() {
   const size = SIZES[orientation];
   // The chains canvas is drawn at full HD for a sharp picture on the monitor.
   const chainSize = orientation === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
+  // The size the chains picture is actually drawn at (the camera's shape on a computer).
+  const [chainDims, setChainDims] = useState<{ width: number; height: number }>(chainSize);
+  const [hint, setHint] = useState('');
 
   // The team looks (chain + pendant) from public/catalog.json.
   useEffect(() => {
@@ -81,9 +84,11 @@ export default function App() {
     setError(null);
     window.PoppFilters.stop();
     engine
-      .start({ ...chainSize, deviceId: deviceId || undefined, mirror })
+      .start({ ...chainSize, deviceId: deviceId || undefined, mirror, matchCamera: !IS_PHONE })
       .then(() => {
         if (cancelled) return;
+        setChainDims(engine.size);
+        engine.onHint = setHint;
         engine.setLook(lookRef.current || null);
         output.setCanvas(canvas);
         setLoading(false);
@@ -254,9 +259,18 @@ export default function App() {
       </header>
 
       <main className="stage-wrap">
-        <div className="stage" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
+        <div
+          className="stage"
+          style={
+            {
+              aspectRatio: mode === 'chains' ? `${chainDims.width} / ${chainDims.height}` : `${size.width} / ${size.height}`,
+              '--ar': mode === 'chains' ? chainDims.width / chainDims.height : size.width / size.height
+            } as React.CSSProperties
+          }
+        >
           <canvas id={CANVAS_ID} ref={canvasRef} className={mirror ? 'mirror' : ''} hidden={mode !== 'filters'} />
-          <canvas ref={chainCanvasRef} width={chainSize.width} height={chainSize.height} hidden={mode !== 'chains'} />
+          <canvas ref={chainCanvasRef} hidden={mode !== 'chains'} />
+          {mode === 'chains' && hint && !loading && <div className="hint">{hint}</div>}
           {loading && (
             <div className="overlay">
               <div className="spinner" />

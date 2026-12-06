@@ -132,7 +132,7 @@ button {
 }
 .landscape .stage {
   height: auto;
-  width: min(100%, calc((100vh - 240px) * 16 / 9));
+  width: min(100%, calc((100vh - 240px) * var(--ar, 1.7778)));
 }
 .portrait .stage {
   width: auto;

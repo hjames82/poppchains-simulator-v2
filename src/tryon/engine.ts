@@ -36,6 +36,8 @@ export interface TryOnOptions {
   /** A specific camera; otherwise the front (selfie) camera. */
   deviceId?: string;
   mirror: boolean;
+  /** Make the picture the camera's shape instead of width x height. */
+  matchCamera?: boolean;
 }
 
 /**
@@ -122,6 +124,14 @@ export class TryOn {
       this.video.srcObject = this.stream;
     }
     await this.video.play();
+    // On a computer, draw the whole camera picture (the iPhone's is 4:3): cutting
+    // it to 16:9 cut off people's necks and chests when the camera sat high.
+    const vw = this.video.videoWidth;
+    const vh = this.video.videoHeight;
+    if (opts.matchCamera && vw && vh) {
+      const long = Math.max(opts.width, opts.height);
+      this.stage.setSize(vw >= vh ? long : Math.round((long * vw) / vh), vw >= vh ? Math.round((long * vh) / vw) : long);
+    }
     this.stage.setSource(this.video);
     this.catalog = await getCatalog();
     if (!this.detector.ready) await this.detector.init(onStatus);
@@ -133,6 +143,34 @@ export class TryOn {
     if (recSecs > 0) void this.record(recSecs, onStatus);
     this.lastT = performance.now() / 1000;
     requestAnimationFrame(() => this.loop());
+  }
+
+  /** The size the picture is drawn at (after start). */
+  get size() {
+    return { width: this.stage.W, height: this.stage.H };
+  }
+
+  /** Called with a coaching hint ('' = none) when it changes. */
+  onHint: (text: string) => void = () => {};
+  private hint = '';
+  private hintNext = '';
+  private hintSince = 0;
+  /** "Step back" when faces are seen but no shoulders, held for a moment before showing. */
+  private updateHint(t: number, poses: { x: number; y: number; visibility?: number }[][]) {
+    let text = '';
+    if (!this.tracked.length && poses.length) text = 'Step back so we can see your shoulders';
+    else if (this.tracked.length) {
+      const cut = this.tracked.every((p) => {
+        const l = p.landmarks;
+        return Math.max(l[LM.leftShoulder].y, l[LM.rightShoulder].y) > 0.97 || Math.min(l[LM.leftShoulder].v, l[LM.rightShoulder].v) < 0.3;
+      });
+      if (cut) text = 'Step back so we can see your shoulders';
+    }
+    if (text !== this.hintNext) (this.hintNext = text), (this.hintSince = t);
+    if (this.hint !== this.hintNext && t - this.hintSince > (this.hintNext ? 1.2 : 0.5)) {
+      this.hint = this.hintNext;
+      this.onHint(this.hint);
+    }
   }
 
   setMirror(on: boolean) {
@@ -255,6 +293,7 @@ export class TryOn {
       const poses = this.detector.detect(src, nowMs);
       if (this.occluder.ready && this.segFrame++ % config.segEvery === 0) this.occluder.update(src, nowMs);
       this.tracked = this.tracker.update(poses, t, vw && vh ? vw / vh : 16 / 9).filter((p) => p.confirmed);
+      this.updateHint(t, poses);
     }
     this.syncPeople();
     this.updateRigs(dt);
