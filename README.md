@@ -7,6 +7,12 @@ It combines the camera + filter experience from
 
 ## What it does
 
+- **Chains (try-on)**: the Popp team chains and pendants drawn on everyone in view, live, using body
+  tracking (MediaPipe pose) to find each person's neck and shoulders. Pick a team look from the row at
+  the bottom (T2, Backstreet Gamers, Steelton Steamrollers, …). The looks, chains and pendants come from
+  `public/catalog.json`; the 3D models are in `public/models/`. This is the first app's chain fitting
+  (repo `popp-chains-simulator`), brought over in `src/tryon/`.
+
 - **Live face filters**: None, Dog (tongue pops out when you open your mouth), Bees, Halloween
   (spiders when you open your mouth), Deform, and Liberty (up to 4 faces).
 - **Snaps**: shutter button (or Space), optional 3/5/10 second countdown, flash and shutter sound.
@@ -26,7 +32,8 @@ It combines the camera + filter experience from
 Requires Node 20+.
 
 ```bash
-npm install
+npm install        # also downloads the body-tracking models into public/mediapipe (first time)
+npm start          # builds and serves the app at http://localhost:5180 (use this in the shop)
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
 npm run preview    # serve dist/
@@ -64,6 +71,11 @@ src/output/           output window page
   Apache 2.0 (see `public/vendor/jeeliz/LICENSE`).
 - Filter code and filter icons adapted from [snapchat-clone](https://github.com/TowhidKashem/snapchat-clone)
   by Towhid Kashem, MIT.
+
+To show it on a TV or monitor: open http://localhost:5180 in Chrome, allow the camera (⚙️ Settings →
+Camera picks a USB camera or your iPhone), click **Open output** and press **F** in the new window.
+
+Testing without people in front of the camera: `?testVideo=<url of a video>` plays a video instead.
 
 ## Phone app (iPhone and Android)
 
