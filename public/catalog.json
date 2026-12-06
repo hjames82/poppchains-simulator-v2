@@ -1,0 +1,556 @@
+{
+  "looksLabel": "Teams",
+  "featured": {
+    "look": "sunshine"
+  },
+  "looks": [
+    {
+      "id": "t2",
+      "name": "T2",
+      "chain": "t2-chain",
+      "pendant": "t2-pendant",
+      "subtitle": "Black, white & red"
+    },
+    {
+      "id": "ggl-backstreet-gamers",
+      "name": "Backstreet Gamers",
+      "chain": "ggl-backstreet-gamers-chain",
+      "pendant": "ggl-backstreet-gamers-pendant",
+      "subtitle": "Blue & white"
+    },
+    {
+      "id": "steelton-steamrollers",
+      "name": "Steelton Steamrollers",
+      "chain": "steelton-steamrollers-chain",
+      "pendant": "steelton-steamrollers-pendant",
+      "subtitle": "Navy & white"
+    },
+    {
+      "id": "black-gold",
+      "name": "Black & Gold",
+      "subtitle": "Sample team look",
+      "chain": "link-black",
+      "pendant": "popp-shield-black"
+    },
+    {
+      "id": "sunshine",
+      "name": "Sunshine",
+      "subtitle": "Sample team look",
+      "chain": "link-gold",
+      "pendant": "popp-round-white"
+    },
+    {
+      "id": "pink-out",
+      "name": "Pink Out",
+      "subtitle": "Sample team look",
+      "chain": "link-pink-black",
+      "pendant": "popp-shield-black"
+    }
+  ],
+  "_comment": "Edit this file to change what appears on the kiosk. See README.md > Adding your products.",
+  "chains": [
+    {
+      "id": "link-black",
+      "name": "Popp Link Chain",
+      "subtitle": "Black",
+      "style": "plastic-link",
+      "colors": [
+        "#1a1a1a"
+      ],
+      "widthMm": 45,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "link-gold",
+      "name": "Popp Link Chain",
+      "subtitle": "Gold yellow",
+      "style": "plastic-link",
+      "colors": [
+        "#f2c200"
+      ],
+      "widthMm": 45,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "link-pink-black",
+      "name": "Popp Link Chain",
+      "subtitle": "Pink + black",
+      "style": "plastic-link",
+      "colors": [
+        "#ff5fa2",
+        "#1a1a1a"
+      ],
+      "widthMm": 45,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "cuban-gold",
+      "name": "Cuban Link",
+      "subtitle": "Gold",
+      "style": "cuban",
+      "metal": "gold",
+      "widthMm": 8,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "rope-gold",
+      "name": "Rope Chain",
+      "subtitle": "Gold",
+      "style": "rope",
+      "metal": "gold",
+      "widthMm": 5,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "cuban-silver",
+      "name": "Cuban Link",
+      "subtitle": "Silver",
+      "style": "cuban",
+      "metal": "silver",
+      "widthMm": 10,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "box-black",
+      "name": "Box Chain",
+      "subtitle": "Black",
+      "style": "box",
+      "metal": "black",
+      "widthMm": 4,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "tennis-ice",
+      "name": "Tennis Chain",
+      "subtitle": "Iced",
+      "style": "tennis",
+      "metal": "silver",
+      "widthMm": 5,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "bead-rose",
+      "name": "Bead Chain",
+      "subtitle": "Rose Gold",
+      "style": "bead",
+      "metal": "rose",
+      "widthMm": 4,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "t2-chain",
+      "name": "T2 Link Chain",
+      "subtitle": "Black, white & red",
+      "style": "plastic-link",
+      "colors": [
+        "#191919",
+        "#f6f6f3",
+        "#c43527"
+      ],
+      "widthMm": 50,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "ggl-backstreet-gamers-chain",
+      "name": "Backstreet Gamers Link Chain",
+      "subtitle": "Blue & white",
+      "style": "plastic-link",
+      "colors": [
+        "#0078bf",
+        "#ffffff"
+      ],
+      "widthMm": 50,
+      "defaultLengthIn": 20
+    },
+    {
+      "id": "steelton-steamrollers-chain",
+      "name": "Steelton Steamrollers Link Chain",
+      "subtitle": "Navy & white",
+      "style": "plastic-link",
+      "colors": [
+        "#ffffff",
+        "#0a2989"
+      ],
+      "widthMm": 50,
+      "defaultLengthIn": 20
+    }
+  ],
+  "pendants": [
+    {
+      "id": "popp-shield-black",
+      "name": "Popp Shield",
+      "subtitle": "Sample design",
+      "sizeIn": 4.5,
+      "rotateDeg": [
+        0,
+        180,
+        0
+      ],
+      "parts": [
+        {
+          "shape": "shield",
+          "sizeMm": [
+            58,
+            64
+          ],
+          "centerMm": [
+            -1.25,
+            -8
+          ],
+          "zMm": 0.8,
+          "depthMm": 4,
+          "color": "#141414"
+        },
+        {
+          "file": "models/popp-logo.stl",
+          "color": "#f2c200"
+        }
+      ],
+      "dropIn": 0.5
+    },
+    {
+      "id": "popp-round-white",
+      "name": "Popp Round",
+      "subtitle": "Sample design",
+      "sizeIn": 4.0,
+      "rotateDeg": [
+        0,
+        180,
+        0
+      ],
+      "parts": [
+        {
+          "shape": "circle",
+          "sizeMm": [
+            58,
+            58
+          ],
+          "centerMm": [
+            -1.25,
+            1.75
+          ],
+          "zMm": 0.8,
+          "depthMm": 4,
+          "color": "#f4f4f2"
+        },
+        {
+          "file": "models/popp-logo.stl",
+          "color": "#111111"
+        }
+      ],
+      "dropIn": 0.5
+    },
+    {
+      "id": "popp-logo-classic",
+      "name": "Popp Logo",
+      "subtitle": "Black / Gold",
+      "sizeIn": 2.0,
+      "parts": [
+        {
+          "file": "models/popp-logo.stl",
+          "color": "#111111",
+          "roughness": 0.45
+        }
+      ],
+      "rotateDeg": [
+        0,
+        180,
+        0
+      ]
+    },
+    {
+      "id": "popp-logo-red",
+      "name": "Popp Logo",
+      "subtitle": "Red",
+      "sizeIn": 2.0,
+      "parts": [
+        {
+          "file": "models/popp-logo.stl",
+          "color": "#c8102e",
+          "roughness": 0.4
+        }
+      ],
+      "rotateDeg": [
+        0,
+        180,
+        0
+      ]
+    },
+    {
+      "id": "popp-logo-gold",
+      "name": "Popp Logo",
+      "subtitle": "Gold",
+      "sizeIn": 2.4,
+      "parts": [
+        {
+          "file": "models/popp-logo.stl",
+          "metal": "gold"
+        }
+      ],
+      "rotateDeg": [
+        0,
+        180,
+        0
+      ]
+    },
+    {
+      "id": "t2-pendant",
+      "name": "T2",
+      "subtitle": "Team pendant",
+      "sizeIn": 5.52,
+      "parts": [
+        {
+          "file": "models/t2/pendant-000000.stl",
+          "color": "#000000"
+        },
+        {
+          "file": "models/t2/pendant-a6a9aa.stl",
+          "color": "#a6a9aa"
+        },
+        {
+          "file": "models/t2/pendant-f6f6f3.stl",
+          "color": "#f6f6f3"
+        },
+        {
+          "file": "models/t2/pendant-c6151d.stl",
+          "color": "#c6151d"
+        }
+      ],
+      "dropIn": 1.15
+    },
+    {
+      "id": "ggl-backstreet-gamers-pendant",
+      "name": "Backstreet Gamers",
+      "subtitle": "Team pendant",
+      "sizeIn": 4.94,
+      "parts": [
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-000000.stl",
+          "color": "#000000"
+        },
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-ffffff.stl",
+          "color": "#ffffff"
+        },
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-0094db.stl",
+          "color": "#0094db"
+        },
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-aabdcb.stl",
+          "color": "#aabdcb"
+        },
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-004463.stl",
+          "color": "#004463"
+        },
+        {
+          "file": "models/ggl-backstreet-gamers/pendant-f6f6f3.stl",
+          "color": "#f6f6f3"
+        }
+      ],
+      "dropIn": 1.15
+    },
+    {
+      "id": "steelton-steamrollers-pendant",
+      "name": "Steelton Steamrollers",
+      "subtitle": "Team pendant",
+      "sizeIn": 4.96,
+      "parts": [
+        {
+          "file": "models/steelton-steamrollers/pendant-ffffff.stl",
+          "color": "#ffffff"
+        },
+        {
+          "file": "models/steelton-steamrollers/pendant-0a2989.stl",
+          "color": "#0a2989"
+        },
+        {
+          "file": "models/steelton-steamrollers/pendant-042f56.stl",
+          "color": "#042f56"
+        },
+        {
+          "file": "models/steelton-steamrollers/pendant-f6f6f3.stl",
+          "color": "#f6f6f3"
+        }
+      ],
+      "dropIn": 1.15
+    }
+  ],
+  "lengthsIn": [
+    16,
+    18,
+    20,
+    22,
+    24,
+    30
+  ],
+  "props": [
+    {
+      "id": "baseball-cap",
+      "name": "Baseball Cap",
+      "slot": "hat",
+      "kind": "cap",
+      "colors": [
+        "#c62828",
+        "#c62828",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "cowboy-hat",
+      "name": "Cowboy Hat",
+      "slot": "hat",
+      "kind": "cowboy",
+      "colors": [
+        "#8d5a33",
+        "#2b1a10",
+        "#d9b45a"
+      ]
+    },
+    {
+      "id": "crown",
+      "name": "Crown",
+      "slot": "hat",
+      "kind": "crown",
+      "colors": [
+        "#e8b93c",
+        "#9b1027"
+      ]
+    },
+    {
+      "id": "beanie",
+      "name": "Beanie",
+      "slot": "hat",
+      "kind": "beanie",
+      "colors": [
+        "#e0592a",
+        "#e0592a",
+        "#f5f0e6"
+      ]
+    },
+    {
+      "id": "party-hat",
+      "name": "Party Hat",
+      "slot": "hat",
+      "kind": "party",
+      "colors": [
+        "#ff3d7f",
+        "#ffd23d",
+        "#3dc8ff",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "aviators",
+      "name": "Aviators",
+      "slot": "eyes",
+      "kind": "aviator",
+      "colors": [
+        "#d8b25a",
+        "#3c5a3a"
+      ]
+    },
+    {
+      "id": "round-glasses",
+      "name": "Round Specs",
+      "slot": "eyes",
+      "kind": "round",
+      "colors": [
+        "#5a3420",
+        "#2a2520"
+      ]
+    },
+    {
+      "id": "star-glasses",
+      "name": "Star Shades",
+      "slot": "eyes",
+      "kind": "star",
+      "colors": [
+        "#ff4fa3",
+        "#7a2cff"
+      ]
+    },
+    {
+      "id": "heart-glasses",
+      "name": "Heart Shades",
+      "slot": "eyes",
+      "kind": "heart",
+      "colors": [
+        "#e8193c",
+        "#ff6b8a"
+      ]
+    },
+    {
+      "id": "afro",
+      "name": "Curly Afro",
+      "slot": "hair",
+      "kind": "afro",
+      "colors": [
+        "#1d130d"
+      ]
+    },
+    {
+      "id": "long-hair",
+      "name": "Long & Straight",
+      "slot": "hair",
+      "kind": "long",
+      "colors": [
+        "#5b3a1e"
+      ]
+    },
+    {
+      "id": "mullet",
+      "name": "Mullet",
+      "slot": "hair",
+      "kind": "mullet",
+      "colors": [
+        "#a8733d"
+      ]
+    },
+    {
+      "id": "rainbow-wig",
+      "name": "Rainbow Wig",
+      "slot": "hair",
+      "kind": "rainbow"
+    },
+    {
+      "id": "handlebar",
+      "name": "Handlebar",
+      "subtitle": "Moustache",
+      "slot": "face",
+      "kind": "handlebar",
+      "colors": [
+        "#3a2214"
+      ]
+    },
+    {
+      "id": "chevron",
+      "name": "Chevron",
+      "subtitle": "Moustache",
+      "slot": "face",
+      "kind": "chevron",
+      "colors": [
+        "#3a2214"
+      ]
+    },
+    {
+      "id": "full-beard",
+      "name": "Full Beard",
+      "slot": "face",
+      "kind": "beard",
+      "colors": [
+        "#3a2214"
+      ]
+    },
+    {
+      "id": "goatee",
+      "name": "Goatee",
+      "slot": "face",
+      "kind": "goatee",
+      "colors": [
+        "#3a2214"
+      ]
+    }
+  ]
+}

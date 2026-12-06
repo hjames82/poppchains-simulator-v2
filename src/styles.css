@@ -212,6 +212,7 @@ button {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   grid-template-areas:
+    'tabs tabs tabs'
     'filters filters filters'
     'gallery shutter spacer';
   align-items: center;
@@ -482,4 +483,36 @@ button {
 .phone .filter-bar {
   justify-content: flex-start;
   scrollbar-width: none;
+}
+
+/* Chains / Face filters switch */
+.mode-tabs {
+  grid-area: tabs;
+  justify-self: center;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(34, 30, 40, 0.85);
+  border: 1px solid var(--line);
+}
+.mode-tabs button {
+  border: none;
+  background: none;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mode-tabs button.on {
+  background: linear-gradient(135deg, var(--gold), var(--pink));
+  color: #1a0f14;
+}
+.filter-btn.look .filter-label {
+  max-width: 84px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FilterBar } from './components/FilterBar';
+import { LookBar, type LookInfo } from './components/LookBar';
+import { TryOn, getCatalog } from './tryon/engine';
 import { OutputController, type ScreenOption } from './lib/output';
 import { captureCanvas, downloadSnap, shareSnap, type Snap } from './lib/snap';
 import { beep, shutter } from './lib/sound';
@@ -19,6 +21,10 @@ const IS_PHONE = Capacitor.isNativePlatform();
 export default function App() {
   const filters = useMemo(() => window.PoppFilters.list(), []);
   const [filter, setFilter] = useState('none');
+  // "chains": Popp team chains on people's necks (body tracking). "filters": the fun face filters.
+  const [mode, setMode] = useState<'chains' | 'filters'>('chains');
+  const [looks, setLooks] = useState<LookInfo[]>([]);
+  const [look, setLook] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -43,11 +49,70 @@ export default function App() {
   const [snapHold, setSnapHold] = useState(4);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const chainCanvasRef = useRef<HTMLCanvasElement>(null);
+  const tryOn = useRef<TryOn | null>(null);
   const busy = useRef(false);
   const size = SIZES[orientation];
 
+  // The team looks (chain + pendant) from public/catalog.json.
+  useEffect(() => {
+    getCatalog()
+      .then((c) => {
+        const list: LookInfo[] = c.looks.map((l) => {
+          const chain = c.chains.find((x) => x.id === l.chain);
+          return { id: l.id, name: l.name, subtitle: l.subtitle, colors: chain?.colors ?? ['#d4af37'] };
+        });
+        setLooks(list);
+        setLook((cur) => cur || (c.featured?.look && list.some((l) => l.id === c.featured!.look) ? c.featured.look : (list[0]?.id ?? '')));
+      })
+      .catch((e: Error) => setError(`Could not load the chains: ${e.message}`));
+  }, []);
+
+  // Chains mode: start body tracking + chain drawing on its own canvas.
+  useEffect(() => {
+    if (mode !== 'chains') return;
+    let cancelled = false;
+    const canvas = chainCanvasRef.current!;
+    tryOn.current ??= new TryOn(canvas);
+    const engine = tryOn.current;
+    setLoading(true);
+    setError(null);
+    window.PoppFilters.stop();
+    engine
+      .start({ ...size, deviceId: deviceId || undefined, mirror })
+      .then(() => {
+        if (cancelled) return;
+        engine.setLook(lookRef.current || null);
+        output.setCanvas(canvas);
+        setLoading(false);
+        navigator.mediaDevices
+          ?.enumerateDevices()
+          .then((list) => setDevices(list.filter((d) => d.kind === 'videoinput')))
+          .catch(() => {});
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setLoading(false);
+        setError(describeError(e.name === 'NotAllowedError' ? 'WEBCAM_UNAVAILABLE' : e.message));
+      });
+    return () => {
+      cancelled = true;
+      engine.stop();
+    };
+  }, [mode, deviceId, orientation, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const lookRef = useRef(look);
+  useEffect(() => {
+    lookRef.current = look;
+    tryOn.current?.setLook(look || null);
+  }, [look]);
+  useEffect(() => {
+    tryOn.current?.setMirror(mirror);
+  }, [mirror]);
+
   // Start (or switch) the face filter whenever filter, camera or orientation changes.
   useEffect(() => {
+    if (mode !== 'filters') return;
     let cancelled = false;
     const canvas = canvasRef.current!;
     canvas.width = size.width;
@@ -72,15 +137,16 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [filter, deviceId, orientation, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, filter, deviceId, orientation, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     output.onOpenChange = setOutputOpen;
   }, []);
 
   useEffect(() => {
-    output.updateSettings({ mirror, fit, showBrand });
-  }, [mirror, fit, showBrand]);
+    // The chains canvas is already drawn as a mirror (so pendant logos read the right way round).
+    output.updateSettings({ mirror: mode === 'filters' && mirror, fit, showBrand });
+  }, [mode, mirror, fit, showBrand]);
 
   useEffect(() => {
     localStorage.setItem('popp.deviceId', deviceId);
@@ -101,15 +167,15 @@ export default function App() {
     setCountdown(null);
     output.post({ type: 'countdown', value: null });
 
-    const dataUrl = captureCanvas(canvasRef.current!, mirror);
+    const dataUrl = mode === 'chains' ? captureCanvas(chainCanvasRef.current!, false) : captureCanvas(canvasRef.current!, mirror);
     shutter();
     setFlash(true);
     setTimeout(() => setFlash(false), 450);
-    const snap: Snap = { id: crypto.randomUUID(), dataUrl, takenAt: Date.now(), filter };
+    const snap: Snap = { id: crypto.randomUUID(), dataUrl, takenAt: Date.now(), filter: mode === 'chains' ? look : filter };
     setSnaps((s) => [snap, ...s].slice(0, 30));
     if (snapHold > 0) output.post({ type: 'snap', dataUrl, holdMs: snapHold * 1000 });
     busy.current = false;
-  }, [timer, mirror, filter, loading, error, snapHold]);
+  }, [timer, mirror, filter, mode, look, loading, error, snapHold]);
 
   // Space bar / Enter = shutter, arrow keys = change filter (handy with a presenter clicker).
   useEffect(() => {
@@ -119,9 +185,14 @@ export default function App() {
         e.preventDefault();
         void takeSnap();
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const i = filters.findIndex((f) => f.name === filter);
-        const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + filters.length) % filters.length;
-        setFilter(filters[next].name);
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        if (mode === 'chains' && looks.length) {
+          const i = looks.findIndex((l) => l.id === look);
+          setLook(looks[(i + step + looks.length) % looks.length].id);
+        } else {
+          const i = filters.findIndex((f) => f.name === filter);
+          setFilter(filters[(i + step + filters.length) % filters.length].name);
+        }
       } else if (e.key === 'Escape') {
         setPreview(null);
         setPanelOpen(false);
@@ -129,7 +200,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [takeSnap, filters, filter]);
+  }, [takeSnap, filters, filter, mode, looks, look]);
 
   const loadScreens = async () => {
     const list = await output.listScreens();
@@ -182,7 +253,8 @@ export default function App() {
 
       <main className="stage-wrap">
         <div className="stage" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
-          <canvas id={CANVAS_ID} ref={canvasRef} className={mirror ? 'mirror' : ''} />
+          <canvas id={CANVAS_ID} ref={canvasRef} className={mirror ? 'mirror' : ''} hidden={mode !== 'filters'} />
+          <canvas ref={chainCanvasRef} width={size.width} height={size.height} hidden={mode !== 'chains'} />
           {loading && (
             <div className="overlay">
               <div className="spinner" />
@@ -199,7 +271,7 @@ export default function App() {
           )}
           {countdown !== null && <div className="countdown">{countdown}</div>}
           {flash && <div className="flash" />}
-          {(filter === 'dog' || filter === 'halloween') && !loading && <div className="hint">Open your mouth!</div>}
+          {mode === 'filters' && (filter === 'dog' || filter === 'halloween') && !loading && <div className="hint">Open your mouth!</div>}
         </div>
       </main>
 
@@ -222,7 +294,19 @@ export default function App() {
           {timer > 0 && <span className="timer-badge">{timer}s</span>}
         </button>
         <div className="spacer" />
-        <FilterBar filters={filters} active={filter} disabled={false} onSelect={setFilter} />
+        <div className="mode-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={mode === 'chains'} className={mode === 'chains' ? 'on' : ''} onClick={() => setMode('chains')}>
+            Chains
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'filters'} className={mode === 'filters' ? 'on' : ''} onClick={() => setMode('filters')}>
+            Face filters
+          </button>
+        </div>
+        {mode === 'chains' ? (
+          <LookBar looks={looks} active={look} onSelect={setLook} />
+        ) : (
+          <FilterBar filters={filters} active={filter} disabled={false} onSelect={setFilter} />
+        )}
       </footer>
 
       {panelOpen && (
