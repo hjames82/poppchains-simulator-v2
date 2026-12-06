@@ -114,7 +114,7 @@ export const config = {
   /** Mock videos: start frozen at this many seconds (Space toggles pause). */
   mockAt: num('at', -1),
   /** Run hair/face segmentation (hides jewelry behind hair, beards, chin) every Nth frame. */
-  segEvery: Math.max(1, num('segEvery', isMobile ? 3 : 2)),
+  segEvery: Math.max(1, num('segEvery', isMobile ? 3 : 1)),
   /** Background mode: hair/face masks per second (more = tighter hiding, slows body tracking). */
   segRate: num('segRate', 12),
   /**
